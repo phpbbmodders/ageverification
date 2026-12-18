@@ -98,6 +98,10 @@ class main_module
 				trigger_error($language->lang('AGEVERIFICATION_TEXT_TOO_LONG', self::MAX_TEXT_LENGTH) . adm_back_link($this->u_action), E_USER_WARNING);
 			}
 
+			// The message parser's length messages, such as TOO_FEW_CHARS for an
+			// empty text, are in the posting language file
+			$language->add_lang('posting');
+
 			$uid = $bitfield = '';
 			$flags = 0;
 			generate_text_for_storage($text, $uid, $bitfield, $flags, true, true, true);
