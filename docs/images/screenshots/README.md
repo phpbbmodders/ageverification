@@ -26,11 +26,23 @@ The age confirmation page on a phone.
 
 <a href="ageverification-page-phone.png"><img src="ageverification-page-phone.png" width="640" height="1385" alt="The age confirmation page on a phone"></a>
 
+## The page a deactivated member sees
+
+With Deactivate members who are too young on, a logged-in member who pressed "I am under 18" is deactivated, logged out and told why.
+
+<a href="ageverification-deactivated.png"><img src="ageverification-deactivated.png" width="640" height="238" alt="The too young page telling a member their account has been deactivated"></a>
+
+## A member's answers in their user notes
+
+ACP → Users and Groups → Manage users → User notes. Each answer a member gives is listed with the date and IP address.
+
+<a href="ageverification-user-notes.png"><img src="ageverification-user-notes.png" width="640" height="278" alt="Age Verification entries in a member's user notes in the ACP"></a>
+
 ## ACP Age Verification settings
 
 ACP → Extensions → Age Verification → Settings.
 
-<a href="ageverification-acp-settings.png"><img src="ageverification-acp-settings.png" width="640" height="484" alt="ACP Age Verification settings"></a>
+<a href="ageverification-acp-settings.png"><img src="ageverification-acp-settings.png" width="640" height="522" alt="ACP Age Verification settings"></a>
 
 ## The Ask for age verification in this forum setting in Manage forums
 

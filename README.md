@@ -31,7 +31,7 @@ Age Verification works on trust. Visitors click a button to say they are old eno
 <td><a href="docs/images/screenshots/ageverification-login-required.png"><img src="docs/images/screenshots/ageverification-login-required.png" width="440" height="179" alt="The age confirmation page when login is required"></a></td>
 </tr>
 <tr>
-<td><a href="docs/images/screenshots/ageverification-acp-settings.png"><img src="docs/images/screenshots/ageverification-acp-settings.png" width="440" height="332" alt="ACP Age Verification settings"></a></td>
+<td><a href="docs/images/screenshots/ageverification-acp-settings.png"><img src="docs/images/screenshots/ageverification-acp-settings.png" width="440" height="359" alt="ACP Age Verification settings"></a></td>
 <td><a href="docs/images/screenshots/ageverification-page-phone.png"><img src="docs/images/screenshots/ageverification-page-phone.png" width="153" height="332" alt="The age confirmation page on a phone"></a></td>
 </tr>
 </table>
