@@ -80,6 +80,9 @@ class listener implements EventSubscriberInterface
 			'core.acp_manage_forums_request_data'		=> 'acp_forum_request',
 			'core.acp_manage_forums_initialise_data'	=> 'acp_forum_initialise',
 			'core.acp_manage_forums_display_form'		=> 'acp_forum_display',
+
+			'core.user_active_flip_after'	=> 'ask_reactivated_again',
+			'core.get_logs_modify_type'		=> 'load_log_language',
 		];
 	}
 
@@ -233,6 +236,42 @@ class listener implements EventSubscriberInterface
 		$template_data['S_AGEVERIFICATION_FORUM'] = !empty($event['forum_data']['forum_ageverification']);
 		$template_data['S_AGEVERIFICATION_BOARD'] = $this->gate->board_gated();
 		$event['template_data'] = $template_data;
+	}
+
+	/**
+	 * Members an administrator reactivates are asked again, instead of
+	 * staying refused by an earlier "too young" answer
+	 *
+	 * @param data $event
+	 * @return void
+	 */
+	public function ask_reactivated_again(data $event)
+	{
+		$user_ids = [];
+		foreach ($event['sql_statements'] as $user_id => $sql_ary)
+		{
+			if (isset($sql_ary['user_type']) && (int) $sql_ary['user_type'] === USER_NORMAL)
+			{
+				$user_ids[] = (int) $user_id;
+			}
+		}
+
+		$this->gate->clear_refusals($user_ids);
+	}
+
+	/**
+	 * The user notes in the ACP and MCP show members' answers, whose log
+	 * entries are in the extension's ACP language file
+	 *
+	 * @param data $event
+	 * @return void
+	 */
+	public function load_log_language(data $event)
+	{
+		if ($event['mode'] === 'user')
+		{
+			$this->language->add_lang('info_acp_ageverification', 'phpbbmodders/ageverification');
+		}
 	}
 
 	/**

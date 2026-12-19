@@ -35,7 +35,7 @@ $lang = array_merge($lang, [
 	'AGEVERIFICATION_REQUIRE_LOGIN'			=> 'Require login',
 	'AGEVERIFICATION_REQUIRE_LOGIN_EXPLAIN'	=> 'Guests cannot confirm with the button. They are asked to log in or register instead, and confirm once as a member.',
 	'AGEVERIFICATION_GUEST_TIME'			=> 'Ask guests again after',
-	'AGEVERIFICATION_GUEST_TIME_EXPLAIN'	=> 'How long a cookie remembers that a guest confirmed. Members only confirm once: their answer is saved on their account. Not used when login is required.',
+	'AGEVERIFICATION_GUEST_TIME_EXPLAIN'	=> 'How long a cookie remembers a guest’s answer. Members only answer once: their answer is saved on their account. Not used when login is required.',
 	'AGEVERIFICATION_GUEST_UNIT'			=> 'Unit for asking guests again',
 	'AGEVERIFICATION_GUEST_TIME_INVALID'	=> 'The time before guests are asked again must be a whole number of at least 1, and no longer than ten years.',
 	'AGEVERIFICATION_UNIT_M'				=> 'Minutes',
@@ -43,6 +43,8 @@ $lang = array_merge($lang, [
 	'AGEVERIFICATION_UNIT_D'				=> 'Days',
 	'AGEVERIFICATION_BIRTHDAY_SKIP'			=> 'Skip members with a birthday',
 	'AGEVERIFICATION_BIRTHDAY_SKIP_EXPLAIN'	=> 'Logged-in members whose profile birthday includes a year showing they are old enough are never asked. Members whose birthday shows they are too young get the “too young” page. Members without a birthday year are asked once.',
+	'AGEVERIFICATION_DEACTIVATE'			=> 'Deactivate members who are too young',
+	'AGEVERIFICATION_DEACTIVATE_EXPLAIN'	=> 'Logged-in members who press “I am under …” have their account deactivated and are logged out. Reactivating them under <strong>Users and Groups → Manage users</strong> asks them again. Founders and administrators are never deactivated. Each member’s answers are listed in their user notes either way.',
 
 	'AGEVERIFICATION_PAGE_SETTINGS'			=> 'Age confirmation page',
 	'AGEVERIFICATION_TEXT'					=> 'Welcome text',

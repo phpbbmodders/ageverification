@@ -25,6 +25,9 @@ class gate_fixed_date extends gate
 	/** @var bool */
 	public $cli = false;
 
+	/** @var int[] Members whose account was deactivated */
+	public $deactivated = [];
+
 	protected function today()
 	{
 		return new \DateTime($this->today);
@@ -33,6 +36,11 @@ class gate_fixed_date extends gate
 	protected function is_cli()
 	{
 		return $this->cli;
+	}
+
+	protected function deactivate_account($user_id)
+	{
+		$this->deactivated[] = $user_id;
 	}
 }
 
@@ -52,6 +60,12 @@ class gate_test extends \phpbb_test_case
 
 	/** @var \PHPUnit\Framework\MockObject\MockObject|\phpbb\user */
 	protected $user;
+
+	/** @var \PHPUnit\Framework\MockObject\MockObject|\phpbb\auth\auth */
+	protected $auth;
+
+	/** @var \PHPUnit\Framework\MockObject\MockObject|\phpbb\log\log_interface */
+	protected $log;
 
 	/** @var string Value of the visitor's "old enough" cookie: age and answer version */
 	protected $cookie = '';
@@ -74,6 +88,7 @@ class gate_test extends \phpbb_test_case
 			'ageverification_guest_time'	=> 30,
 			'ageverification_guest_unit'	=> 'd',
 			'ageverification_birthday_skip'	=> 0,
+			'ageverification_deactivate'	=> 0,
 			'cookie_name'			=> 'phpbb3_test',
 		]);
 		$this->db = $this->getMockBuilder('\phpbb\db\driver\driver_interface')->getMock();
@@ -81,6 +96,9 @@ class gate_test extends \phpbb_test_case
 			return implode(', ', array_map(function ($column, $value) {
 				return $column . ' = ' . $value;
 			}, array_keys($data), $data));
+		});
+		$this->db->method('sql_in_set')->willReturnCallback(function ($field, $ids) {
+			return $field . ' IN (' . implode(', ', $ids) . ')';
 		});
 		$this->request = $this->getMockBuilder('\phpbb\request\request_interface')->getMock();
 		$this->request->method('variable')->willReturnCallback(function ($name, $default) {
@@ -95,8 +113,24 @@ class gate_test extends \phpbb_test_case
 			return ($name === 'mode') ? $this->mode : $default;
 		});
 		$this->user = $this->getMockBuilder('\phpbb\user')->disableOriginalConstructor()->getMock();
-		$this->user->data = ['user_id' => 1, 'is_registered' => false, 'is_bot' => false, 'user_ageverification' => 0, 'user_birthday' => ''];
+		$this->user->data = ['user_id' => 1, 'user_type' => USER_IGNORE, 'is_registered' => false, 'is_bot' => false, 'user_ageverification' => 0, 'user_ageverification_no' => 0, 'user_birthday' => ''];
 		$this->user->page = ['page_name' => 'index.php', 'page' => 'index.php'];
+		$this->user->ip = '192.0.2.1';
+		$this->auth = $this->getMockBuilder('\phpbb\auth\auth')->disableOriginalConstructor()->getMock();
+		$this->log = $this->getMockBuilder('\phpbb\log\log_interface')->getMock();
+	}
+
+	/**
+	 * Make the visitor a logged-in normal member
+	 *
+	 * @param int $user_id
+	 * @return void
+	 */
+	protected function log_in($user_id = 5)
+	{
+		$this->user->data['user_id'] = $user_id;
+		$this->user->data['user_type'] = USER_NORMAL;
+		$this->user->data['is_registered'] = true;
 	}
 
 	/**
@@ -104,7 +138,7 @@ class gate_test extends \phpbb_test_case
 	 */
 	protected function get_gate()
 	{
-		return new gate_fixed_date($this->config, $this->db, $this->request, $this->user, 'phpbb_forums', 'phpbb_topics', 'phpbb_users');
+		return new gate_fixed_date($this->config, $this->db, $this->request, $this->user, $this->auth, $this->log, 'phpbb_forums', 'phpbb_topics', 'phpbb_users', '', 'php');
 	}
 
 	/**
@@ -317,6 +351,148 @@ class gate_test extends \phpbb_test_case
 
 		$this->assertTrue($this->get_gate()->is_confirmed());
 		$this->assertSame(18, $this->user->data['user_ageverification']);
+	}
+
+	public function test_member_cookie_copy_is_logged()
+	{
+		$this->log_in(5);
+		$this->cookie = '18.1';
+		$this->log->expects($this->once())->method('add')->with('user', 5, '192.0.2.1', 'LOG_AGEVERIFICATION_CONFIRMED_GUEST', false, ['reportee_id' => 5, 18]);
+
+		$this->assertTrue($this->get_gate()->is_confirmed());
+	}
+
+	public function test_member_confirm_is_saved_and_logged()
+	{
+		$this->log_in(5);
+		$this->user->expects($this->once())->method('set_cookie')->with(gate::COOKIE, '18.1');
+		$this->db->expects($this->once())->method('sql_query')->with($this->callback(function ($sql) {
+			return strpos($sql, 'SET user_ageverification = 18') !== false && strpos($sql, 'WHERE user_id = 5') !== false;
+		}));
+		$this->log->expects($this->once())->method('add')->with('user', 5, '192.0.2.1', 'LOG_AGEVERIFICATION_CONFIRMED', false, ['reportee_id' => 5, 18]);
+
+		$this->get_gate()->confirm();
+	}
+
+	public function test_guest_confirm_is_not_logged()
+	{
+		$this->db->expects($this->never())->method('sql_query');
+		$this->log->expects($this->never())->method('add');
+
+		$this->get_gate()->confirm();
+	}
+
+	public function test_member_refusal_saved_on_account()
+	{
+		$this->log_in();
+		$this->user->data['user_ageverification'] = 18;
+		$this->user->data['user_ageverification_no'] = 1;
+
+		$gate = $this->get_gate();
+		$this->assertTrue($gate->member_refused());
+		$this->assertTrue($gate->is_refused());
+		$this->assertFalse($gate->can_confirm());
+		$this->assertFalse($gate->is_confirmed(), 'a "no" outweighs an earlier "yes"');
+
+		// "Ask everyone again" forgets it
+		$this->config['ageverification_version'] = 2;
+		$this->assertFalse($gate->member_refused());
+		$this->assertFalse($gate->is_refused());
+	}
+
+	public function test_guest_refusal_cookie_only_counts_while_logged_out()
+	{
+		$this->refused = 1;
+		$this->assertTrue($this->get_gate()->is_refused());
+
+		$this->log_in();
+		$this->assertFalse($this->get_gate()->is_refused());
+		$this->assertTrue($this->get_gate()->can_confirm());
+	}
+
+	public function test_guest_refuse_sets_cookies_only()
+	{
+		$cookies = [];
+		$this->user->method('set_cookie')->willReturnCallback(function ($name, $value) use (&$cookies) {
+			$cookies[$name] = $value;
+		});
+		$this->db->expects($this->never())->method('sql_query');
+		$this->log->expects($this->never())->method('add');
+
+		$this->assertFalse($this->get_gate()->refuse());
+		$this->assertSame([gate::COOKIE_REFUSED => '1', gate::COOKIE => ''], $cookies, 'an earlier "yes" is forgotten');
+	}
+
+	public function test_member_refuse_is_saved_and_logged()
+	{
+		$this->log_in(5);
+		$this->user->data['user_ageverification'] = 18;
+		$this->db->expects($this->once())->method('sql_query')->with($this->callback(function ($sql) {
+			return strpos($sql, 'SET user_ageverification = 0, user_ageverification_no = 1') !== false && strpos($sql, 'WHERE user_id = 5') !== false;
+		}));
+		$this->log->expects($this->once())->method('add')->with('user', 5, '192.0.2.1', 'LOG_AGEVERIFICATION_REFUSED', false, ['reportee_id' => 5, 18]);
+		$this->user->expects($this->never())->method('session_kill');
+
+		$gate = $this->get_gate();
+		$this->assertFalse($gate->refuse(), 'not deactivated while the setting is off');
+		$this->assertSame([], $gate->deactivated);
+		$this->assertSame(0, $this->user->data['user_ageverification']);
+		$this->assertTrue($gate->member_refused());
+	}
+
+	public function test_member_refuse_deactivates()
+	{
+		$this->config['ageverification_deactivate'] = 1;
+		$this->log_in(5);
+		$logged = [];
+		$this->log->method('add')->willReturnCallback(function ($mode, $user_id, $ip, $operation, $time, $data) use (&$logged) {
+			$logged[] = [$mode, $user_id, $operation, $data];
+			return 1;
+		});
+		$this->user->expects($this->once())->method('session_kill');
+
+		$gate = $this->get_gate();
+		$this->assertTrue($gate->refuse());
+		$this->assertSame([5], $gate->deactivated);
+		$this->assertSame([
+			['user', 5, 'LOG_AGEVERIFICATION_REFUSED', ['reportee_id' => 5, 18]],
+			['user', 5, 'LOG_AGEVERIFICATION_DEACTIVATED', ['reportee_id' => 5, 18]],
+		], $logged);
+	}
+
+	public function test_founders_and_admins_are_never_deactivated()
+	{
+		$this->config['ageverification_deactivate'] = 1;
+		$this->log_in(2);
+		$this->user->data['user_type'] = USER_FOUNDER;
+		$this->user->expects($this->never())->method('session_kill');
+
+		$gate = $this->get_gate();
+		$this->assertFalse($gate->can_deactivate());
+		$this->assertFalse($gate->refuse());
+
+		$this->user->data['user_type'] = USER_NORMAL;
+		$this->auth->method('acl_get')->with('a_')->willReturn(true);
+		$this->assertFalse($gate->can_deactivate());
+		$this->assertFalse($gate->refuse());
+		$this->assertSame([], $gate->deactivated);
+	}
+
+	public function test_guests_are_never_deactivated()
+	{
+		$this->config['ageverification_deactivate'] = 1;
+		$this->assertFalse($this->get_gate()->can_deactivate());
+	}
+
+	public function test_clear_refusals()
+	{
+		$this->db->expects($this->once())->method('sql_query')->with($this->callback(function ($sql) {
+			return strpos($sql, 'SET user_ageverification_no = 0') !== false && strpos($sql, 'user_id IN (4, 9)') !== false;
+		}));
+
+		$gate = $this->get_gate();
+		$gate->clear_refusals([4, '9']);
+		$gate->clear_refusals([]);
 	}
 
 	/**

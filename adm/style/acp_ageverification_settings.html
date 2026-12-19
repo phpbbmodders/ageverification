@@ -46,6 +46,13 @@
 				<label><input type="radio" class="radio" name="ageverification_birthday_skip" value="0" aria-describedby="ageverification_birthday_skip_explain"{% if not S_AGEVERIFICATION_BIRTHDAY_SKIP %} id="ageverification_birthday_skip" checked{% endif %}> {{ lang('NO') }}</label>
 			</dd>
 		</dl>
+		<dl>
+			<dt><label for="ageverification_deactivate">{{ lang('AGEVERIFICATION_DEACTIVATE') }}{{ lang('COLON') }}</label><br><span id="ageverification_deactivate_explain">{{ lang('AGEVERIFICATION_DEACTIVATE_EXPLAIN') }}</span></dt>
+			<dd>
+				<label><input type="radio" class="radio" name="ageverification_deactivate" value="1" aria-describedby="ageverification_deactivate_explain"{% if S_AGEVERIFICATION_DEACTIVATE %} id="ageverification_deactivate" checked{% endif %}> {{ lang('YES') }}</label>
+				<label><input type="radio" class="radio" name="ageverification_deactivate" value="0" aria-describedby="ageverification_deactivate_explain"{% if not S_AGEVERIFICATION_DEACTIVATE %} id="ageverification_deactivate" checked{% endif %}> {{ lang('NO') }}</label>
+			</dd>
+		</dl>
 	</fieldset>
 
 	<fieldset>

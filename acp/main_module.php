@@ -112,6 +112,7 @@ class main_module
 			$config->set('ageverification_guest_time', $guest_time);
 			$config->set('ageverification_guest_unit', $guest_unit);
 			$config->set('ageverification_birthday_skip', (int) $request->variable('ageverification_birthday_skip', false));
+			$config->set('ageverification_deactivate', (int) $request->variable('ageverification_deactivate', false));
 			$config->set('ageverification_exit_url', $exit_url);
 			$config->set('ageverification_text_uid', $uid);
 			$config->set('ageverification_text_bitfield', $bitfield);
@@ -137,6 +138,7 @@ class main_module
 			'U_ACTION'					=> $this->u_action,
 			'S_AGEVERIFICATION_ENABLED'			=> !empty($config['ageverification_enabled']),
 			'S_AGEVERIFICATION_BIRTHDAY_SKIP'	=> !empty($config['ageverification_birthday_skip']),
+			'S_AGEVERIFICATION_DEACTIVATE'		=> !empty($config['ageverification_deactivate']),
 			'AGEVERIFICATION_MIN_AGE'			=> (int) $config['ageverification_min_age'],
 			'AGEVERIFICATION_MIN_AGE_LOWEST'	=> gate::MIN_AGE_LOWEST,
 			'AGEVERIFICATION_MIN_AGE_HIGHEST'	=> gate::MIN_AGE_HIGHEST,

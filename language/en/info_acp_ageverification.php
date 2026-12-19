@@ -27,4 +27,10 @@ $lang = array_merge($lang, [
 
 	'LOG_AGEVERIFICATION_SETTINGS'	=> '<strong>Age Verification settings changed</strong>',
 	'LOG_AGEVERIFICATION_RESET'		=> '<strong>Age Verification: everyone asked to confirm again</strong>',
+
+	// User notes: a member's answers, %d minimum age asked
+	'LOG_AGEVERIFICATION_CONFIRMED'			=> '<strong>Age Verification: confirmed being %d or older</strong>',
+	'LOG_AGEVERIFICATION_CONFIRMED_GUEST'	=> '<strong>Age Verification: confirmed being %d or older before logging in</strong>',
+	'LOG_AGEVERIFICATION_REFUSED'			=> '<strong>Age Verification: answered being under %d</strong>',
+	'LOG_AGEVERIFICATION_DEACTIVATED'		=> '<strong>Age Verification: account deactivated after answering being under %d</strong>',
 ]);

@@ -28,6 +28,7 @@ $lang = array_merge($lang, [
 	'AGEVERIFICATION_ENTER'			=> 'I am %d or older',
 	'AGEVERIFICATION_LEAVE'			=> 'I am under %d',
 	'AGEVERIFICATION_LEAVE_TEXT'	=> 'Sorry, you must be %d or older to view this board.',
+	'AGEVERIFICATION_DEACTIVATED_TEXT'	=> 'Your account has been deactivated and you have been logged out. If this was a mistake, please contact the board administrator.',
 	'AGEVERIFICATION_BACK'			=> 'Back to the age confirmation',
 	'AGEVERIFICATION_COOKIES_NEEDED'	=> 'Your browser did not keep your answer. Please allow cookies for this board, or log in, and try again.',
 	// %d minimum age

@@ -98,15 +98,17 @@ class gate
 		{
 			if (check_form_key(self::FORM_KEY))
 			{
-				$this->gate->refuse();
+				// A member whose account this deactivates is told so here,
+				// instead of being sent to the exit address
+				$deactivated = $this->gate->refuse();
 
 				$exit_url = (string) $this->config['ageverification_exit_url'];
-				if ($exit_url !== '')
+				if ($exit_url !== '' && !$deactivated)
 				{
 					redirect(htmlspecialchars_decode($exit_url, ENT_COMPAT), false, true);
 				}
 
-				return $this->render_leave(true);
+				return $this->render_leave(true, $deactivated);
 			}
 
 			$error = $this->language->lang('FORM_INVALID');
@@ -182,13 +184,15 @@ class gate
 	 * The "too young" page
 	 *
 	 * @param bool $refused Whether the answer is remembered, so there is no way back to the buttons
+	 * @param bool $deactivated Whether the answer just deactivated the member's account
 	 * @return \Symfony\Component\HttpFoundation\Response
 	 */
-	protected function render_leave($refused)
+	protected function render_leave($refused, $deactivated = false)
 	{
 		$this->template->assign_vars([
 			'S_AGEVERIFICATION_PAGE'	=> true,
 			'S_AGEVERIFICATION_REFUSED'	=> $refused,
+			'S_AGEVERIFICATION_DEACTIVATED'	=> $deactivated,
 			'AGEVERIFICATION_MIN_AGE'	=> $this->gate->min_age(),
 			'U_AGEVERIFICATION_GATE'	=> $this->helper->route('phpbbmodders_ageverification_gate'),
 		]);
