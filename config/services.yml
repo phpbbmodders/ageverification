@@ -6,9 +6,13 @@ services:
             - '@dbal.conn'
             - '@request'
             - '@user'
+            - '@auth'
+            - '@log'
             - '%tables.forums%'
             - '%tables.topics%'
             - '%tables.users%'
+            - '%core.root_path%'
+            - '%core.php_ext%'
 
     phpbbmodders.ageverification.controller.gate:
         class: phpbbmodders\ageverification\controller\gate

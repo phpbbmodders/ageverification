@@ -10,8 +10,10 @@
 
 namespace phpbbmodders\ageverification;
 
+use phpbb\auth\auth;
 use phpbb\config\config;
 use phpbb\db\driver\driver_interface;
+use phpbb\log\log_interface;
 use phpbb\request\request_interface;
 use phpbb\user;
 
@@ -22,6 +24,9 @@ use phpbb\user;
  * holds an age at least as high as the board's current minimum age. Raising
  * the minimum age therefore asks everyone again. Cookies also carry the
  * board's answer version, which the ACP raises to ask everyone again.
+ *
+ * A member's answer is also saved on their account, and each answer they
+ * give is added to their user notes with the date and IP address.
  */
 class gate
 {
@@ -63,6 +68,12 @@ class gate
 	/** @var user */
 	protected $user;
 
+	/** @var auth */
+	protected $auth;
+
+	/** @var log_interface */
+	protected $log;
+
 	/** @var string */
 	protected $forums_table;
 
@@ -72,6 +83,12 @@ class gate
 	/** @var string */
 	protected $users_table;
 
+	/** @var string */
+	protected $root_path;
+
+	/** @var string */
+	protected $php_ext;
+
 	/** @var int[]|null Forums that ask, with the forums below them, once looked up */
 	protected $gated_forum_ids;
 
@@ -80,19 +97,27 @@ class gate
 	 * @param driver_interface		$db
 	 * @param request_interface		$request
 	 * @param user					$user
+	 * @param auth					$auth
+	 * @param log_interface			$log
 	 * @param string				$forums_table
 	 * @param string				$topics_table
 	 * @param string				$users_table
+	 * @param string				$root_path
+	 * @param string				$php_ext
 	 */
-	public function __construct(config $config, driver_interface $db, request_interface $request, user $user, $forums_table, $topics_table, $users_table)
+	public function __construct(config $config, driver_interface $db, request_interface $request, user $user, auth $auth, log_interface $log, $forums_table, $topics_table, $users_table, $root_path, $php_ext)
 	{
 		$this->config = $config;
 		$this->db = $db;
 		$this->request = $request;
 		$this->user = $user;
+		$this->auth = $auth;
+		$this->log = $log;
 		$this->forums_table = $forums_table;
 		$this->topics_table = $topics_table;
 		$this->users_table = $users_table;
+		$this->root_path = $root_path;
+		$this->php_ext = $php_ext;
 	}
 
 	/**
@@ -173,8 +198,9 @@ class gate
 		$age = $this->min_age();
 		$registered = !empty($this->user->data['is_registered']);
 
-		// A birthday that says too young outweighs an earlier answer
-		if ($this->birthday_too_young())
+		// A birthday that says too young, or a "no" saved on the account,
+		// outweighs an earlier answer
+		if ($this->birthday_too_young() || $this->member_refused())
 		{
 			return false;
 		}
@@ -199,6 +225,7 @@ class gate
 			if ($registered)
 			{
 				$this->store_for_user($age);
+				$this->log_answer('LOG_AGEVERIFICATION_CONFIRMED_GUEST', $age);
 			}
 			return true;
 		}
@@ -218,17 +245,25 @@ class gate
 	}
 
 	/**
-	 * Whether the visitor is too young: they said so (remembered in a cookie
-	 * for as long as a "yes" would be), or, when birthdays are used, their
-	 * profile birthday says so
+	 * Whether the visitor is too young: they said so, or, when birthdays are
+	 * used, their profile birthday says so.
+	 *
+	 * A member's answer is saved on their account. A guest's is remembered
+	 * in a cookie for as long as a "yes" would be, and only counts while
+	 * logged out: on a shared computer it may have been someone else.
 	 *
 	 * @return bool
 	 */
 	public function is_refused()
 	{
-		if ($this->birthday_too_young())
+		if ($this->birthday_too_young() || $this->member_refused())
 		{
 			return true;
+		}
+
+		if (!empty($this->user->data['is_registered']))
+		{
+			return false;
 		}
 
 		$version = (int) $this->request->variable($this->config['cookie_name'] . '_' . self::COOKIE_REFUSED, 0, false, request_interface::COOKIE);
@@ -236,13 +271,91 @@ class gate
 	}
 
 	/**
-	 * Remember that the visitor said they are too young
+	 * Whether the logged-in member said they are too young since everyone
+	 * was last asked again
 	 *
-	 * @return void
+	 * @return bool
+	 */
+	public function member_refused()
+	{
+		return !empty($this->user->data['is_registered']) && (int) ($this->user->data['user_ageverification_no'] ?? 0) === $this->version();
+	}
+
+	/**
+	 * Remember that the visitor said they are too young: in a cookie, and on
+	 * the account of a member, whose account is deactivated when the board
+	 * is set to
+	 *
+	 * @return bool Whether the member's account was deactivated
 	 */
 	public function refuse()
 	{
 		$this->user->set_cookie(self::COOKIE_REFUSED, (string) $this->version(), time() + $this->guest_seconds());
+		// A "yes" from earlier no longer counts in this browser
+		$this->user->set_cookie(self::COOKIE, '', time() - 31536000);
+
+		if (empty($this->user->data['is_registered']))
+		{
+			return false;
+		}
+
+		$user_id = (int) $this->user->data['user_id'];
+		$age = $this->min_age();
+
+		$sql = 'UPDATE ' . $this->users_table . '
+			SET ' . $this->db->sql_build_array('UPDATE', ['user_ageverification' => 0, 'user_ageverification_no' => $this->version()]) . '
+			WHERE user_id = ' . $user_id;
+		$this->db->sql_query($sql);
+
+		$this->user->data['user_ageverification'] = 0;
+		$this->user->data['user_ageverification_no'] = $this->version();
+		$this->log_answer('LOG_AGEVERIFICATION_REFUSED', $age);
+
+		if (!$this->can_deactivate())
+		{
+			return false;
+		}
+
+		$this->deactivate_account($user_id);
+		$this->log_answer('LOG_AGEVERIFICATION_DEACTIVATED', $age);
+		$this->user->session_kill();
+
+		return true;
+	}
+
+	/**
+	 * Whether a "too young" answer deactivates the logged-in member: only
+	 * when the board is set to, and never for founders or administrators, so
+	 * nobody can lock the board's administrators out
+	 *
+	 * @return bool
+	 */
+	public function can_deactivate()
+	{
+		return !empty($this->config['ageverification_deactivate'])
+			&& !empty($this->user->data['is_registered'])
+			&& (int) $this->user->data['user_type'] !== USER_FOUNDER
+			&& !$this->auth->acl_get('a_');
+	}
+
+	/**
+	 * Forget the "too young" answer saved on members' accounts, so they are
+	 * asked again; called when an administrator reactivates them
+	 *
+	 * @param int[] $user_ids
+	 * @return void
+	 */
+	public function clear_refusals(array $user_ids)
+	{
+		if (!$user_ids)
+		{
+			return;
+		}
+
+		$sql = 'UPDATE ' . $this->users_table . '
+			SET ' . $this->db->sql_build_array('UPDATE', ['user_ageverification_no' => 0]) . '
+			WHERE ' . $this->db->sql_in_set('user_id', array_map('intval', $user_ids));
+		$this->db->sql_query($sql);
 	}
 
 	/**
@@ -277,6 +390,7 @@ class gate
 		if (!empty($this->user->data['is_registered']))
 		{
 			$this->store_for_user($age);
+			$this->log_answer('LOG_AGEVERIFICATION_CONFIRMED', $age);
 		}
 	}
 
@@ -519,5 +633,35 @@ class gate
 		$this->db->sql_query($sql);
 
 		$this->user->data['user_ageverification'] = (int) $age;
+	}
+
+	/**
+	 * Add the logged-in member's answer to their user notes, with the date
+	 * and IP address
+	 *
+	 * @param string $operation Language key of the log entry
+	 * @param int $age The minimum age asked
+	 * @return void
+	 */
+	protected function log_answer($operation, $age)
+	{
+		$user_id = (int) $this->user->data['user_id'];
+		$this->log->add('user', $user_id, $this->user->ip, $operation, false, ['reportee_id' => $user_id, (int) $age]);
+	}
+
+	/**
+	 * Deactivate a member's account, as "deactivated by administrator"
+	 *
+	 * @param int $user_id
+	 * @return void
+	 */
+	protected function deactivate_account($user_id)
+	{
+		if (!function_exists('user_active_flip'))
+		{
+			include($this->root_path . 'includes/functions_user.' . $this->php_ext);
+		}
+
+		user_active_flip('deactivate', [(int) $user_id], INACTIVE_MANUAL);
 	}
 }

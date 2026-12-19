@@ -28,6 +28,9 @@ class listener_test extends \phpbb_test_case
 	/** @var \PHPUnit\Framework\MockObject\MockObject|\phpbb\db\driver\driver_interface */
 	protected $db;
 
+	/** @var \PHPUnit\Framework\MockObject\MockObject|\phpbb\language\language */
+	protected $language;
+
 	protected function setUp(): void
 	{
 		parent::setUp();
@@ -35,6 +38,7 @@ class listener_test extends \phpbb_test_case
 		$this->gate = $this->getMockBuilder(gate::class)->disableOriginalConstructor()->getMock();
 		$this->request = $this->getMockBuilder('\phpbb\request\request_interface')->getMock();
 		$this->db = $this->getMockBuilder('\phpbb\db\driver\driver_interface')->getMock();
+		$this->language = $this->getMockBuilder('\phpbb\language\language')->disableOriginalConstructor()->getMock();
 		$this->db->method('sql_in_set')->willReturnCallback(function ($field, $ids, $negate) {
 			return $field . ($negate ? ' NOT IN (' : ' IN (') . implode(', ', $ids) . ')';
 		});
@@ -48,11 +52,10 @@ class listener_test extends \phpbb_test_case
 	protected function get_listener()
 	{
 		$helper = $this->getMockBuilder('\phpbb\controller\helper')->disableOriginalConstructor()->getMock();
-		$language = $this->getMockBuilder('\phpbb\language\language')->disableOriginalConstructor()->getMock();
 		$user = $this->getMockBuilder('\phpbb\user')->disableOriginalConstructor()->getMock();
 
 		return $this->getMockBuilder(listener::class)
-			->setConstructorArgs([$this->db, $helper, $language, $this->request, $user, $this->gate])
+			->setConstructorArgs([$this->db, $helper, $this->language, $this->request, $user, $this->gate])
 			->onlyMethods(['send_to_gate'])
 			->getMock();
 	}
@@ -66,7 +69,7 @@ class listener_test extends \phpbb_test_case
 	{
 		$events = array_keys(listener::getSubscribedEvents());
 
-		foreach (['core.search_modify_param_before', 'core.feed_base_modify_item_sql', 'core.download_file_send_to_browser_before', 'core.user_setup_after', 'core.viewforum_modify_page_title', 'core.viewtopic_before_f_read_check', 'core.modify_posting_auth', 'core.acp_manage_forums_request_data', 'core.acp_manage_forums_initialise_data', 'core.acp_manage_forums_display_form'] as $event)
+		foreach (['core.search_modify_param_before', 'core.feed_base_modify_item_sql', 'core.download_file_send_to_browser_before', 'core.user_setup_after', 'core.viewforum_modify_page_title', 'core.viewtopic_before_f_read_check', 'core.modify_posting_auth', 'core.acp_manage_forums_request_data', 'core.acp_manage_forums_initialise_data', 'core.acp_manage_forums_display_form', 'core.user_active_flip_after', 'core.get_logs_modify_type'] as $event)
 		{
 			$this->assertContains($event, $events);
 		}
@@ -236,5 +239,37 @@ class listener_test extends \phpbb_test_case
 
 		$this->assertTrue($event['template_data']['S_AGEVERIFICATION_FORUM']);
 		$this->assertTrue($event['template_data']['S_AGEVERIFICATION_BOARD']);
+	}
+
+	public function test_reactivated_members_are_asked_again()
+	{
+		$this->gate->expects($this->once())->method('clear_refusals')->with([4]);
+		$event = new data(['mode' => 'flip', 'sql_statements' => [
+			4 => ['user_type' => USER_NORMAL, 'user_inactive_time' => 0, 'user_inactive_reason' => 0],
+			9 => ['user_type' => USER_INACTIVE, 'user_inactive_time' => 1, 'user_inactive_reason' => INACTIVE_MANUAL],
+		]]);
+
+		$this->get_listener()->ask_reactivated_again($event);
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function log_language_data()
+	{
+		return [
+			'user notes'	=> ['user', true],
+			'admin log'		=> ['admin', false],
+		];
+	}
+
+	/**
+	 * @dataProvider log_language_data
+	 */
+	public function test_load_log_language($mode, $loaded)
+	{
+		$this->language->expects($loaded ? $this->once() : $this->never())->method('add_lang')->with('info_acp_ageverification', 'phpbbmodders/ageverification');
+
+		$this->get_listener()->load_log_language(new data(['mode' => $mode]));
 	}
 }

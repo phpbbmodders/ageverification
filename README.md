@@ -15,7 +15,9 @@ Age Verification works on trust. Visitors click a button to say they are old eno
 - Optionally, require login: guests can't confirm with the button and are asked to log in or register instead.
 - Members confirm once. The answer is saved on their account, so another device doesn't ask again. A guest who confirms and then logs in or registers keeps the answer.
 - Optionally, use profile birthdays: members whose birthday includes a year showing they are old enough are not asked, and members whose birthday shows they are too young get the "too young" page. Members without a birthday year are asked once.
-- "I am under …" goes to an address you choose, or to a short message on the board. That answer is remembered for as long as a "yes" would be, so the visitor can't go back and click the other button.
+- "I am under …" goes to an address you choose, or to a short message on the board. That answer is remembered for as long as a "yes" would be, so the visitor can't go back and click the other button. A member's "no" is saved on their account, so it applies on every device. A guest's "no" is not copied to an account that logs in afterwards, since on a shared computer it may have been someone else.
+- Each member's answers are added to their user notes (ACP → Manage users → User notes, and the MCP), with the date and IP address. Guests have no account, so their answers are not recorded. This is a record of what was clicked, not proof of anyone's age.
+- Optionally, deactivate members who answer "I am under …". They are logged out and told why. Reactivating them in the ACP asks them again. Founders and administrators are never deactivated.
 - An "Ask everyone again" button in the ACP forgets every saved answer.
 - Search engine bots are never asked, so the pages can still be indexed. The confirmation page itself is marked `noindex`.
 - Guests whose browser refuses the cookie are told so.
@@ -47,6 +49,7 @@ Click an image for the full size. The [screenshot gallery](docs/images/screensho
 | Require login | No |
 | Ask guests again after | 30 days |
 | Skip members with a birthday | No |
+| Deactivate members who are too young | No |
 | Welcome text (BBCode allowed) | Empty: a built-in text naming the board and the age |
 | Address for visitors who are too young | Empty: a message on the board |
 

@@ -5,6 +5,7 @@
 	<div class="inner">
 		<h2 class="ageverification-title">{{ lang('AGEVERIFICATION_TITLE') }}</h2>
 		<p class="ageverification-text">{{ lang('AGEVERIFICATION_LEAVE_TEXT', AGEVERIFICATION_MIN_AGE) }}</p>
+		{% if S_AGEVERIFICATION_DEACTIVATED %}<p class="ageverification-text">{{ lang('AGEVERIFICATION_DEACTIVATED_TEXT') }}</p>{% endif %}
 		{% if not S_AGEVERIFICATION_REFUSED %}<p class="ageverification-back"><a href="{{ U_AGEVERIFICATION_GATE }}">{{ lang('AGEVERIFICATION_BACK') }}</a></p>{% endif %}
 	</div>
 </div>
